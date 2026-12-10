@@ -111,4 +111,29 @@ describe('Favorites API', () => {
       .send({ bookId: '1' });
     expect(res.statusCode).toBe(401);
   });
+
+  it('DELETE /api/favorites/:bookId removes a favorite and allows it to be added again', async () => {
+    const token = getToken('sandra');
+    const auth = ['Bearer', token].join(' ');
+    const bookId = '1';
+
+    await request(app).post('/api/favorites').set('Authorization', auth).send({ bookId });
+    const removed = await request(app).delete(`/api/favorites/${bookId}`).set('Authorization', auth);
+    expect(removed.statusCode).toBe(200);
+    const afterRemoval = await request(app).get('/api/favorites').set('Authorization', auth);
+    expect(afterRemoval.body.some(book => book.id === bookId)).toBe(false);
+    expect(afterRemoval.body.some(book => book.id === '2')).toBe(true);
+
+    const repeated = await request(app).delete(`/api/favorites/${bookId}`).set('Authorization', auth);
+    expect(repeated.statusCode).toBe(200);
+    await request(app).post('/api/favorites').set('Authorization', auth).send({ bookId });
+    const afterReadding = await request(app).get('/api/favorites').set('Authorization', auth);
+    expect(afterReadding.body.some(book => book.id === bookId)).toBe(true);
+  });
+
+  it('DELETE /api/favorites/:bookId requires an authenticated existing user', async () => {
+    expect((await request(app).delete('/api/favorites/1')).statusCode).toBe(401);
+    expect((await request(app).delete('/api/favorites/1')
+      .set('Authorization', ['Bearer', getToken('nouser')].join(' '))).statusCode).toBe(404);
+  });
 });
